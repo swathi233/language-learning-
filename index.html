@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LingoLOL 🤪</title>
+<style>
+ body{font-family:system-ui,sans-serif;background:#fff7e6;padding:16px;max-width:600px;margin:auto}
+ h1{text-align:center}
+ select,button,input{font-size:16px;padding:10px;margin:4px 0;border-radius:10px;border:2px solid #f5a623}
+ button{background:#f5a623;color:#fff;cursor:pointer;border:none}
+ .card{background:#fff;border-radius:14px;padding:12px;margin:8px 0;box-shadow:0 2px 6px #0002}
+ .word{font-size:28px} .tip{color:#c0392b}
+ #out{white-space:pre-wrap}
+ input{width:70%}
+</style>
+</head>
+<body>
+<h1>LingoLOL 🤪 Learn languages, laugh more</h1>
+<select id="lang"></select>
+<div>
+ <button onclick="loadLesson()">📚 Lesson</button>
+ <button onclick="loadQuiz()">🎯 Quiz</button>
+ <button onclick="aiLesson()">🤖 AI Lesson</button>
+</div>
+<div id="out"></div>
+<div>
+ <input id="msg" placeholder="Chat with AI tutor...">
+ <button onclick="chat()">Send</button>
+</div>
+<div id="chat" class="card" style="white-space:pre-wrap"></div>
+<script>
+const $=id=>document.getElementById(id);
+let LANGS={};
+fetch('/api/languages').then(r=>r.json()).then(d=>{LANGS=d;
+  $('lang').innerHTML=Object.entries(d).map(([k,v])=>`<option value="${k}">${v.flag} ${v.name}</option>`).join('')});
+function speak(t){const u=new SpeechSynthesisUtterance(t);u.lang=LANGS[$('lang').value].code;speechSynthesis.speak(u)}
+async function loadLesson(){
+  const d=await (await fetch('/api/lesson/'+$('lang').value)).json();
+  $('out').innerHTML=d.map(c=>`<div class="card"><div class="word">${c.word} <button onclick="speak('${c.word}')">🔊</button></div>
+  <b>${c.meaning}</b> (${c.pronunciation})<div class="tip">😂 ${c.funny_tip}</div></div>`).join('')}
+async function loadQuiz(){
+  const q=await (await fetch('/api/quiz/'+$('lang').value)).json();
+  $('out').innerHTML=`<div class="card"><div class="word">${q.word}</div><div>${q.pronunciation}</div>`+
+  q.options.map(o=>`<button onclick="check(this,'${o}','${q.answer}')">${o}</button>`).join(' ')+`</div>`}
+function check(b,o,a){b.textContent=o==a?'✅ Correct! 🎉':'❌ Nope, it is '+a;}
+async function aiLesson(){
+  $('out').textContent='🤖 Thinking...';
+  const r=await fetch('/api/ai/lesson',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({language:LANGS[$('lang').value].name,topic:prompt('Topic? (food, travel, jokes...)','food')||'food'})});
+  $('out').textContent=(await r.json()).text}
+async function chat(){
+  $('chat').textContent='...';
+  const r=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({language:LANGS[$('lang').value].name,message:$('msg').value})});
+  $('chat').textContent=(await r.json()).text}
+</script>
+</body>
+</html>

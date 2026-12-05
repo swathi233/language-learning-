@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LingoLOL 🤪</title>
+<style>
+ body{font-family:system-ui,sans-serif;background:#fff7e6;padding:16px;max-width:640px;margin:auto}
+ h1{text-align:center;margin:4px}
+ select,button,input{font-size:16px;padding:10px;margin:3px 0;border-radius:10px;border:2px solid #f5a623}
+ select{max-width:48%}
+ button{background:#f5a623;color:#fff;cursor:pointer;border:none}
+ .card{background:#fff;border-radius:14px;padding:12px;margin:8px 0;box-shadow:0 2px 6px #0002}
+ .word{font-size:28px} .tip{color:#c0392b}
+ .pre{white-space:pre-wrap}
+ #stats{text-align:center;font-weight:bold}
+ .me{color:#2c7be5} .bot{color:#27ae60}
+ input{width:60%}
+</style>
+</head>
+<body>
+<h1>LingoLOL 🤪</h1>
+<div id="stats"></div>
+<select id="lang"></select>
+<select id="level" onchange="fillTopics()"></select>
+<select id="topic"></select>
+<div>
+ <button onclick="loadLesson()">📚 Words</button>
+ <button onclick="loadQuiz()">🎯 Quiz</button>
+ <button onclick="aiLesson()">🤖 AI Lesson</button>
+ <button onclick="aiTest()">📝 Level Test</button>
+</div>
+<div id="out" class="pre"></div>
+
+<h3>🗣️ Speak &amp; chat (role-play)</h3>
+<select id="scenario"></select>
+<div>
+ <input id="msg" placeholder="Type or press 🎤 and speak...">
+ <button onclick="chat()">Send</button>
+ <button onclick="listen()">🎤</button>
+ <button onclick="newChat()">🔄</button>
+</div>
+<div id="chat" class="card pre">Pick a scenario and say something!</div>
+<div id="grade" class="card pre"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+let LANGS={},MAP={},history=[];
+let st=JSON.parse(localStorage.getItem('lol')||'{"xp":0,"streak":0,"last":""}');
+function gain(n){const t=new Date().toDateString();
+  if(st.last!==t){const y=new Date(Date.now()-864e5).toDateString();st.streak=st.last===y?st.streak+1:1;st.last=t}
+  st.xp+=n;localStorage.setItem('lol',JSON.stringify(st));showStats()}
+function showStats(){$('stats').textContent=`⭐ ${st.xp} XP   🔥 ${st.streak}-day streak`}
+showStats();
+const lang=()=>$('lang').value, langName=()=>LANGS[lang()].name;
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
+
+fetch('/api/languages').then(r=>r.json()).then(d=>{LANGS=d;
+  $('lang').innerHTML=Object.entries(d).map(([k,v])=>`<option value="${k}">${v.flag} ${v.name}</option>`).join('')});
+fetch('/api/roadmap').then(r=>r.json()).then(d=>{MAP=d.levels;
+  $('level').innerHTML=Object.keys(MAP).map(l=>`<option>${l}</option>`).join('');
+  $('scenario').innerHTML=d.scenarios.map(s=>`<option>${s}</option>`).join('');fillTopics()});
+function fillTopics(){$('topic').innerHTML=MAP[$('level').value].map(t=>`<option>${t}</option>`).join('')}
+
+function speak(t){const u=new SpeechSynthesisUtterance(t);u.lang=LANGS[lang()].code;speechSynthesis.speak(u)}
+async function loadLesson(){
+  const d=await (await fetch('/api/lesson/'+lang())).json();
+  $('out').innerHTML=d.map(c=>`<div class="card"><div class="word">${c.word} <button onclick="speak('${c.word}')">🔊</button>
+  <button onclick="practice('${c.word}')">🎤</button></div>
+  <b>${c.meaning}</b> (${c.pronunciation})<div class="tip">😂 ${c.funny_tip}</div></div>`).join('');gain(5)}
+async function loadQuiz(){
+  const q=await (await fetch('/api/quiz/'+lang())).json();
+  $('out').innerHTML=`<div class="card"><div class="word">${q.word}</div><div>${q.pronunciation}</div>`+
+  q.options.map(o=>`<button onclick="check(this,'${o}','${q.answer}')">${o}</button>`).join(' ')+`</div>`}
+function check(b,o,a){if(o==a)gain(10);b.textContent=o==a?'✅ Correct! +10 XP':'❌ Nope, it is '+a}
+async function aiLesson(){
+  $('out').textContent='🤖 Thinking...';
+  $('out').textContent=(await post('/api/ai/lesson',{language:langName(),level:$('level').value,topic:$('topic').value})).text;gain(15)}
+async function aiTest(){
+  $('out').textContent='📝 Preparing test...';
+  const r=await fetch(`/api/ai/test/${langName()}?level=${encodeURIComponent($('level').value)}`);
+  $('out').textContent=(await r.json()).text;gain(20)}
+
+function listenOnce(cb){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return alert('Speech recognition needs Chrome/Edge/Android Chrome');
+  const r=new SR();r.lang=LANGS[lang()].code;r.onresult=e=>cb(e.results[0][0].transcript);r.start()}
+function listen(){listenOnce(t=>{$('msg').value=t;chat()})}
+function practice(word){listenOnce(async t=>{
+  $('grade').textContent=`Heard: "${t}" ... grading`;
+  $('grade').textContent=`Heard: "${t}"\n`+(await post('/api/ai/grade',{language:langName(),target:word,spoken:t,level:$('level').value})).text;gain(10)})}
+async function chat(){
+  const m=$('msg').value;if(!m)return;$('msg').value='';
+  $('chat').innerHTML+=`\n<span class="me">🧑 ${esc(m)}</span>\n⏳`;
+  const r=await post('/api/ai/chat',{language:langName(),message:m,level:$('level').value,scenario:$('scenario').value,history});
+  history.push({role:'user',content:m},{role:'assistant',content:r.text});
+  $('chat').innerHTML=history.map(h=>h.role=='user'?`<span class="me">🧑 ${esc(h.content)}</span>`:`<span class="bot">🤖 ${esc(h.content)}</span>`).join('\n\n');
+  speak(r.text.split('✏️')[0].slice(0,200));gain(5)}
+function newChat(){history=[];$('chat').textContent='New conversation!'}
+</script>
+</body>
+</html>
