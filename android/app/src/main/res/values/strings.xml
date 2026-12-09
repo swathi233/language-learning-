@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">LinguaFun</string>
+    <string name="title_activity_main">LinguaFun</string>
+    <string name="package_name">com.linguafun.app</string>
+    <string name="custom_url_scheme">com.linguafun.app</string>
+</resources>
