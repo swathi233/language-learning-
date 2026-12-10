@@ -2,3 +2,10 @@ local_config.py
 users.db
 __pycache__/
 node_modules/
+.env
+.env.local
+*.pyc
+.idea/
+.vscode/
+*.db-journal
+
