@@ -20,7 +20,16 @@ app = FastAPI(title="Funny Language Learner")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 # ---------- accounts (email or phone + password), progress stored per user ----------
-DB_PATH = os.getenv("DB_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "users.db"))
+# Use /tmp or /data for writable location in Railway/Docker
+# Local dev uses current directory
+if os.getenv("RAILWAY_ENVIRONMENT"):
+    # Running on Railway
+    db_dir = "/data"
+    os.makedirs(db_dir, exist_ok=True)
+    DB_PATH = os.path.join(db_dir, "users.db")
+else:
+    # Local development or other environments
+    DB_PATH = os.getenv("DB_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "users.db"))
 
 
 def db():
@@ -420,3 +429,11 @@ self.addEventListener('fetch',e=>{
 @app.get("/sw.js")
 def service_worker():
     return Response(SW, media_type="application/javascript")
+
+
+# Entry point for Railway / direct execution
+if __name__ == "__main__":
+    import uvicorn
+    port = int(os.getenv("PORT", 8000))
+    host = os.getenv("HOST", "0.0.0.0")
+    uvicorn.run("main:app", host=host, port=port, log_level="info")
